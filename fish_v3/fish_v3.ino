@@ -2317,7 +2317,7 @@ static inline q16 dgMix(q16 a, q16 b, q16 p) { return a + (b - a) * p; }
 // 頭當成一個會轉向的點：有方向、有速度，只能慢慢轉，身體沿著頭走過的路跟上。所以開始和結束都接得上，不會跳
 #define DG_CURL 1      // 神龍的睡姿：0 = 微微彎著、1 = 盤成一圈
 // 0 = 醒著、1 = 睡著，中間是越游越慢；休息也一樣
-float nodT[7] = {}, restT[7] = {9, 14, 6, 19, 11, 23, 16}, restK[7] = {}, nodV[7] = {}, napK = 0.0f, lazyK = 0.0f, napD = 47.0f; bool napOut = false;      // napOut：神龍盤好了，接下來是游出來；napD：游出來時要往前多遠
+float nodT[7] = {}, restT[7] = {9, 14, 6, 19, 11, 23, 16}, restK[7] = {}, nodV[7] = {}, napK = 0.0f, napD = 47.0f; bool napOut = false;      // napOut：神龍盤好了，接下來是游出來；napD：游出來時要往前多遠
  uint8_t nodOn = 0, restOn = 0;
 enum DragonAct : uint8_t { DA_NONE, DA_LOOP, DA_COIL, DA_PEARL, DA_LEAP, DA_BREATH, DA_RIDE, DA_BLINK, DA_HOLE, DA_STARS, DA_SPLIT, DA_GALAXY, DA_GATE, DA_COUNT };   // 翻筋斗、盤成一圈、追龍珠、躍出水面、吐息、載螃蟹；穿裂縫、流星雨聚成黑洞、星座、分身、龍角充能只有星空龍會
 const int DG_N = 72;
@@ -3239,7 +3239,7 @@ void drawDragon(const Fish &f, float t, float bright) {
   // 頭→身→尾 鏈條追蹤更新（每節嚴格跟隨前一節，自然形成蛇形迴轉）
   if (!dead) {
     q16 follow = acting ? 1.0f : min(1.0f, 0.17f * gFrameScale);
-    const q16 one = acting ? 0.0f : max(napK, lazyK), mvX = (headTargetX - gX[0]) * follow, mvY = (headTargetY - gY[0]) * follow;      // 停下來時整條一起動，不是只有頭在動
+    const q16 one = acting ? 0.0f : napK, mvX = (headTargetX - gX[0]) * follow, mvY = (headTargetY - gY[0]) * follow;      // 停下來時整條一起動，不是只有頭在動
     gX[0] += mvX; gY[0] += mvY;
     if (one > 0.0f) for (int i = 1; i < N; i++) { gX[i] += mvX * one; gY[i] += mvY * one; }
     const q16 soft = 0.35f * (1.0f - one);
@@ -3272,7 +3272,7 @@ void drawDragon(const Fish &f, float t, float bright) {
   DgSplit split(f);                                       // 分身
   // 神龍的睡姿：頭先繞圈，身體沿著頭走過的路一節一節跟上；醒來時頭往前游，身體一節一節從圈子裡被帶出來
   static float napX[DG_N], napY[DG_N], napHX = 0.0f, napHY = 0.0f;
-  const bool resting = !f.dying && !dead && !acting; const float nk = resting ? min(1.0f, napK) : 0.0f, lz = resting ? lazyK * 0.45f : 0.0f, nap1 = nk > 0.0f || lz > 0.005f ? 1.0f : 0.0f;
+  const bool resting = !f.dying && !dead && !acting; const float nk = resting ? min(1.0f, napK) : 0.0f, nap1 = nk > 0.0f ? 1.0f : 0.0f;
   if (nap1 > 0.0f) {
     const bool leave = napOut && nk < 1.0f; const float E = leave ? (1.0f - nk) * (1.0f - nk) : 0.0f, go = napOut ? 1.0f - E : nk * nk * (3.0f - 2.0f * nk);
     const float br = fastSin(fmodf(t, 628.3185f) * 1.3f), sg = dir > 0 ? 1.0f : -1.0f, puff = 1.0f + 0.035f * br * go;
@@ -3282,10 +3282,10 @@ void drawDragon(const Fish &f, float t, float bright) {
       napX[i] = x; napY[i] = y; mx += x; my += y; ox += gX[i].f(); oy += gY[i].f(); if (i == N - 1) break;
       const float u = i * (1.0f / (N - 1)), dx = (gX[i + 1] - gX[i]).f(), dy = (gY[i + 1] - gY[i]).f(), in = napOut ? max(0.0f, u - E) : max(0.0f, go - u);      // 這一節在圈子裡走了多遠
       const float k = napOut ? min(1.0f, in * 10.0f + max(0.0f, 1.0f - E * 8.0f)) : go, len = (1.0f + 0.75f * (napOut ? k : min(1.0f, in * 4.0f + max(0.0f, go * 4.0f - 3.0f)))) * puff;
-      const float a = sg * ((napOut ? -bend(in) : 7.1f - bend(1.0f - in) - 0.8168f * go) - (0.62f * fastSin(6.0f * u - 0.35f) + (u > 0.6f ? (u - 0.6f) * 2.7f : 0.0f) - 0.14f) * lz);      // 休息時只有微微的 S 形
+      const float a = sg * (napOut ? -bend(in) : 7.1f - bend(1.0f - in) - 0.8168f * go);
       const float c = cosf(a), n = sinf(a); x += (dx * c - dy * n) * len; y += (dx * n + dy * c) * len * (1.0f - 0.42f * k) + 9.0f / (N - 1) * k;
     }
-    const float px = leave ? gX[0].f() + napHX * (1.0f - E) : (ox - mx) / N, py = leave ? gY[0].f() + napHY * (1.0f - E) : (oy - my) / N + br * 1.1f * max(go, lz);      // 游出來時圈子留在原地
+    const float px = leave ? gX[0].f() + napHX * (1.0f - E) : (ox - mx) / N, py = leave ? gY[0].f() + napHY * (1.0f - E) : (oy - my) / N + br * 1.1f * go;      // 游出來時圈子留在原地
     for (int i = 0; i < N; i++) { napX[i] += px; napY[i] += py; }
     if (napOut && !leave) { napHX = napX[0] - gX[0].f(); napHY = napY[0] - gY[0].f(); napD = max(10.0f, min((N - 1) * segLen.f() + napHX * sg, sg > 0.0f ? VIEW_X1 - 14 - f.x : f.x - VIEW_X0 - 14)); }
   }
@@ -8547,9 +8547,9 @@ void drawTankFishRaw(int i, float t) {
   if (fishes[i].dying && isLimitedSpecies(fishes[i].species)) return;
   limNow = limOf(i); Fish g = fishes[i]; bool iced = iceHold[i] > 0.0f;
   if (limNow && limNow->a > 0.0f && !iced) poseLimited(g);
-  yawnK = iced ? 0.0f : yawnOpen(i); napK = iced ? 0.0f : nodT[i]; lazyK = iced ? 0.0f : restK[i]; byeK = byeGlow(i, t);
+  yawnK = iced ? 0.0f : yawnOpen(i); napK = iced ? 0.0f : nodT[i]; byeK = byeGlow(i, t);
   drawIdx = i; drawRareAura(g, t, false); drawUnifiedPixelFish(g, t); drawIdx = -1;
-  yawnK = byeK = napK = lazyK = 0.0f; if (!iced) drawRareAura(g, t, true); else drawIceBlock(g, iceHold[i]);
+  yawnK = byeK = napK = 0.0f; if (!iced) drawRareAura(g, t, true); else drawIceBlock(g, iceHold[i]);
   limNow = nullptr; limSplit = limLid = limStill = 0.0f;
 }
 
@@ -9258,8 +9258,9 @@ bool dozeOff(int i, float dt) {
 }
 // 游一段就停下來休息幾秒，再慢慢游走
 void restNow(Fish &f, int i, float dt, bool turning) {
+  if (f.species == SP_DRAGON) return;      // 神龍白天一直游，不休息
   const LimFx *L = limOf(i); const uint8_t me = 1 << i;
-  const bool busy = turning || sharkOn || gateK > 0.0f || i == gateFish || mating.active || (nodOn & me) || iceHold[i] > 0.0f || hitT[i] > 0.0f || yawnT[i] > 0.0f || (f.species == SP_DRAGON ? dgActWait < 1.5f : L && (L->a > 0.0f || L->wait < 4.0f));
+  const bool busy = turning || sharkOn || gateK > 0.0f || i == gateFish || mating.active || (nodOn & me) || iceHold[i] > 0.0f || hitT[i] > 0.0f || yawnT[i] > 0.0f || (L && (L->a > 0.0f || L->wait < 4.0f));
   restT[i] -= dt;
   if (restOn & me) { if (busy || restT[i] <= 0.0f) { restOn &= ~me; restT[i] = 12.0f + random(0, 26); } }
   else if (restT[i] <= 0.0f && !busy && f.x > VIEW_X0 + 42 && f.x < VIEW_X1 - 42) { restOn |= me; restT[i] = 5.0f + random(0, 6); f.depthGoal = f.baseY; }
